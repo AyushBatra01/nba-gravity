@@ -5,6 +5,8 @@ import json
 import sys
 from pathlib import Path
 
+import numpy as np
+
 base_dir = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(base_dir))
 
@@ -79,7 +81,7 @@ def print_gravity_table(
     print(title)
     print("-" * len(title))
     print(f"RMSE: {rmse:.3f} court units")
-    print(f"Raw SSE loss: {loss:.2f}")
+    print(f"Regularized objective (MSE + ridge penalty): {loss:.2f}")
     print(f"rim_weight={config.rim_weight:.4f}, decay_power={config.decay_power:.4f}")
     print()
     print(f"{'Player':25s} {'Gravity':>10s} {'Moments':>10s} {'Events':>8s}")
@@ -182,13 +184,13 @@ def main():
     config1 = GravityConfig(
         rim_weight=0.2,
         decay_power=2.0,
-        alpha=1.0,
+        alpha=1e-4,
     )
 
     config2 = GravityConfig(
         rim_weight=0.3,
         decay_power=1.6,
-        alpha=0.9,
+        alpha=1e-4,
     )
 
     season = Season(games)
@@ -201,13 +203,20 @@ def main():
     print()
 
     values1, ids1, loss1 = solver.solve_gravity(config1)
+    mse1 = season.loss(
+        dict(zip(ids1, values1)),
+        rim_weight=config1.rim_weight,
+        p=config1.decay_power,
+        eps=config1.eps,
+        with_alpha=False,
+    )
     print_gravity_table(
         "Config 1 gravity values",
         values1,
         ids1,
         id_to_name,
         loss1,
-        season.rmse_from_loss(loss1),
+        np.sqrt(mse1),
         config1,
         moment_counts,
         event_counts,
@@ -216,13 +225,20 @@ def main():
     print()
 
     values2, ids2, loss2 = solver.solve_gravity(config2)
+    mse2 = season.loss(
+        dict(zip(ids2, values2)),
+        rim_weight=config2.rim_weight,
+        p=config2.decay_power,
+        eps=config2.eps,
+        with_alpha=False,
+    )
     print_gravity_table(
         "Config 2 gravity values",
         values2,
         ids2,
         id_to_name,
         loss2,
-        season.rmse_from_loss(loss2),
+        np.sqrt(mse2),
         config2,
         moment_counts,
         event_counts,

@@ -12,6 +12,7 @@ If `games/0021500438.json` does not exist yet, extract the sample data first:
 import json
 from collections import Counter
 from pathlib import Path
+import numpy as np
 
 from src.event import Season
 from src.model import BALL_ID, GravityConfig
@@ -69,6 +70,7 @@ def print_gravity_table(
     rmse,
     config,
     sample_counts,
+    zero_gravity_mse,
     limit=None,
 ):
     """Print core-team players, sorted by gravity; fit metrics cover all teams."""
@@ -80,9 +82,16 @@ def print_gravity_table(
 
     print(title)
     print("-" * len(title))
-    print(f"RMSE: {rmse:.3f} court units")
-    print(f"Raw SSE loss: {loss:.2f}")
-    print(f"rim_weight={config.rim_weight:.4f}, decay_power={config.decay_power:.4f}")
+    print(f"Training RMSE (without penalty): {rmse:.3f} court units")
+    print(f"Training objective (MSE + ridge penalty): {loss:.2f}")
+    print(
+        f"Zero-gravity baseline (same geometry): MSE={zero_gravity_mse:.2f}, "
+        f"RMSE={np.sqrt(zero_gravity_mse):.3f} court units"
+    )
+    print(
+        f"alpha={config.alpha:.3g}, "
+        f"rim_weight={config.rim_weight:.4f}, decay_power={config.decay_power:.4f}"
+    )
     print()
 
     moment_counts, event_counts = sample_counts
@@ -118,7 +127,7 @@ def main():
     config = GravityConfig(
         rim_weight=0.2,
         decay_power=2.0,
-        alpha=100.0,
+        alpha=1e-4,
     )
 
     season = Season(games)
@@ -131,15 +140,31 @@ def main():
     print()
 
     fixed_values, fixed_ids, fixed_loss = solver.solve_gravity(config)
+    zero_gravity = dict.fromkeys(season.player_list, 0.0)
+    zero_gravity_mse = season.loss(
+        zero_gravity,
+        rim_weight=config.rim_weight,
+        p=config.decay_power,
+        eps=config.eps,
+        with_alpha=False,
+    )
+    mse = season.loss(
+        dict(zip(fixed_ids, fixed_values)),
+        rim_weight=config.rim_weight,
+        p=config.decay_power,
+        eps=config.eps,
+        with_alpha=False,
+    )
     print_gravity_table(
         "Fixed-parameter gravity values",
         fixed_values,
         fixed_ids,
         id_to_name,
         fixed_loss,
-        season.rmse_from_loss(fixed_loss),
+        np.sqrt(mse),
         config,
         sample_counts,
+        zero_gravity_mse,
     )
 
     # This is slower than the fixed-parameter solve because it repeatedly
@@ -151,6 +176,20 @@ def main():
         geometry_max_iterations=5,
         verbose=True,
     )
+    zero_gravity_mse = season.loss(
+        zero_gravity,
+        rim_weight=alt_config.rim_weight,
+        p=alt_config.decay_power,
+        eps=alt_config.eps,
+        with_alpha=False,
+    )
+    mse = season.loss(
+        dict(zip(alt_ids, alt_values)),
+        rim_weight=alt_config.rim_weight,
+        p=alt_config.decay_power,
+        eps=alt_config.eps,
+        with_alpha=False,
+    )
     print()
     print_gravity_table(
         "Alternating-fit gravity values",
@@ -158,9 +197,10 @@ def main():
         alt_ids,
         id_to_name,
         alt_loss,
-        season.rmse_from_loss(alt_loss),
+        np.sqrt(mse),
         alt_config,
         sample_counts,
+        zero_gravity_mse,
     )
 
 

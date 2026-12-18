@@ -33,10 +33,16 @@ class Solver:
             rim_weight, decay_power = x
 
             if moments is not None:
-                return sum(
+                total_error = sum(
                     moment.loss(gravity, rim_weight, decay_power, current_config.eps)
                     for moment in moments
-                ) + current_config.alpha * np.dot(gravity_values, gravity_values)
+                )
+                return self.season.regularized_loss(
+                    total_error,
+                    gravity_values,
+                    current_config.alpha,
+                    num_coordinates=10 * len(moments),
+                )
 
             return self.season.loss(
                 gravity,

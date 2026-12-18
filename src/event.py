@@ -152,18 +152,28 @@ class Season:
         # instead of only showing a giant sum of squared errors.
         self.num_residual_coordinates = 2 * 5 * self.num_moments
 
+    def regularized_loss(self, squared_error, gravity_values, alpha, num_coordinates=None):
+        """Normalize summed squared error and add the ridge penalty.
+
+        Defaults to the full season's coordinate count; subsets supply their own.
+        """
+        if num_coordinates is None:
+            num_coordinates = self.num_residual_coordinates
+        mse = squared_error / num_coordinates
+        penalty = alpha * np.dot(gravity_values, gravity_values)
+        return mse + penalty
+
     def loss(self, gravity, rim_weight=0.2, p=2, alpha=1e-3, eps=DEFAULT_EPS, with_alpha=True):
-        """Total model loss, optionally including ridge regularization."""
+        """Per-coordinate mean squared error, optionally plus the ridge penalty."""
         total = sum(
             game.loss(gravity, rim_weight, p, eps)
             for game in self.games
         )
-
         if with_alpha:
             gravity_values = np.array([gravity[player_id] for player_id in self.player_list])
-            total += alpha * np.dot(gravity_values, gravity_values)
+            return self.regularized_loss(total, gravity_values, alpha)
 
-        return total
+        return total / self.num_residual_coordinates
 
     def normal_equation_terms(self, rim_weight=0.2, p=2, eps=DEFAULT_EPS):
         """Aggregate A.T @ A, A.T @ b, and b.T @ b across the season."""
@@ -189,22 +199,17 @@ class Season:
         return AtA, Atb, btb, self.player_list
 
     def loss_from_terms(self, gravity_values, AtA, Atb, btb, alpha=1e-3):
-        """Compute squared-error loss from normal-equation pieces.
+        """Compute regularized mean squared error from normal-equation pieces.
 
-        This equals ||A g - b||^2 + alpha ||g||^2, but avoids materializing A.
-        It is useful during geometry optimization, where we evaluate many
-        candidate geometries while holding the current gravity values fixed.
+        This equals ||A g - b||^2 / N + alpha ||g||^2, where N is the
+        season's residual coordinate count, without materializing A.
         """
-        return (
+        sqrd_error = (
             btb
             - 2 * gravity_values @ Atb
             + gravity_values @ AtA @ gravity_values
-            + alpha * np.dot(gravity_values, gravity_values)
         )
-
-    def rmse_from_loss(self, loss):
-        """Scale total loss to per-coordinate RMSE in court units."""
-        return np.sqrt(loss / self.num_residual_coordinates)
+        return self.regularized_loss(sqrd_error, gravity_values, alpha)
 
     def solve_gravity(self, config=None):
         """Fit gravity coefficients with ridge-regularized least squares."""
@@ -217,7 +222,8 @@ class Season:
             eps=config.eps,
         )
 
-        regularizer = config.alpha * np.eye(AtA.shape[0])
+        n = self.num_residual_coordinates
+        regularizer = n * config.alpha * np.eye(AtA.shape[0])
         gravity_values = np.linalg.solve(AtA + regularizer, Atb)
 
         # This is the regularized objective value at the fitted solution.

@@ -143,10 +143,19 @@ gravity_values, player_ids, loss = solver.solve_gravity(config)
 gravity = dict(zip(player_ids, gravity_values))
 ```
 
-The raw loss is a sum of squared errors across every defender x/y coordinate, so it can be large even for one game. For a more readable scale, convert it to per-coordinate RMSE:
+The returned loss is per-coordinate mean squared error plus the ridge penalty, `alpha * sum(gravity_values**2)`. The error is averaged across all modeled defender x/y coordinates, so alpha does not automatically become weaker as more moments are added. To report prediction RMSE without the penalty, calculate unpenalized MSE separately:
 
 ```python
-rmse = season.rmse_from_loss(loss)
+import numpy as np
+
+mse = season.loss(
+    gravity,
+    rim_weight=config.rim_weight,
+    p=config.decay_power,
+    eps=config.eps,
+    with_alpha=False,
+)
+rmse = np.sqrt(mse)
 ```
 
 To jointly tune gravity values and geometry parameters, use the experimental alternating fit:

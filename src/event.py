@@ -44,21 +44,21 @@ class Event:
             for moment, moment_id in zip(self.logs, self.idx)
         ]
 
-    def loss(self, gravity, rim_weight=0.2, p=2, eps=DEFAULT_EPS):
+    def loss(self, gravity, rim_weight=0.2, decay_power=2, eps=DEFAULT_EPS):
         """Total squared error across all processed moments in this event."""
         return sum(
-            moment.loss(gravity, rim_weight, p, eps)
+            moment.loss(gravity, rim_weight, decay_power, eps)
             for moment in self.moments
         )
 
-    def matrix(self, rim_weight=0.2, p=2, eps=DEFAULT_EPS):
+    def matrix(self, rim_weight=0.2, decay_power=2, eps=DEFAULT_EPS):
         """Readable linear-system rows for all moments in this event."""
         rows = []
         targets = []
         attractor_ids = set()
 
         for moment in self.moments:
-            moment_rows, moment_targets, moment_attractors = moment.matrix(rim_weight, p, eps)
+            moment_rows, moment_targets, moment_attractors = moment.matrix(rim_weight, decay_power, eps)
             rows.extend(moment_rows)
             targets.extend(moment_targets)
             attractor_ids |= moment_attractors
@@ -99,21 +99,21 @@ class Game:
                 self.events.append(event)
                 start = event.logs[-1].game_clock
 
-    def loss(self, gravity, rim_weight=0.2, p=2, eps=DEFAULT_EPS):
+    def loss(self, gravity, rim_weight=0.2, decay_power=2, eps=DEFAULT_EPS):
         """Total squared error across all valid events in this game."""
         return sum(
-            event.loss(gravity, rim_weight, p, eps)
+            event.loss(gravity, rim_weight, decay_power, eps)
             for event in self.events
         )
 
-    def matrix(self, rim_weight=0.2, p=2, eps=DEFAULT_EPS):
+    def matrix(self, rim_weight=0.2, decay_power=2, eps=DEFAULT_EPS):
         """Readable linear-system rows for all events in this game."""
         rows = []
         targets = []
         attractor_ids = set()
 
         for event in self.events:
-            event_rows, event_targets, event_attractors = event.matrix(rim_weight, p, eps)
+            event_rows, event_targets, event_attractors = event.matrix(rim_weight, decay_power, eps)
             rows.extend(event_rows)
             targets.extend(event_targets)
             attractor_ids |= event_attractors
@@ -163,10 +163,10 @@ class Season:
         penalty = alpha * np.dot(gravity_values, gravity_values)
         return mse + penalty
 
-    def loss(self, gravity, rim_weight=0.2, p=2, alpha=1e-3, eps=DEFAULT_EPS, with_alpha=True):
+    def loss(self, gravity, rim_weight=0.2, decay_power=2, alpha=1e-3, eps=DEFAULT_EPS, with_alpha=True):
         """Per-coordinate mean squared error, optionally plus the ridge penalty."""
         total = sum(
-            game.loss(gravity, rim_weight, p, eps)
+            game.loss(gravity, rim_weight, decay_power, eps)
             for game in self.games
         )
         if with_alpha:
@@ -175,7 +175,7 @@ class Season:
 
         return total / self.num_residual_coordinates
 
-    def normal_equation_terms(self, rim_weight=0.2, p=2, eps=DEFAULT_EPS):
+    def normal_equation_terms(self, rim_weight=0.2, decay_power=2, eps=DEFAULT_EPS):
         """Aggregate A.T @ A, A.T @ b, and b.T @ b across the season."""
         n_players = len(self.player_list)
         AtA = np.zeros((n_players, n_players))
@@ -188,7 +188,7 @@ class Season:
                     indices, AtA_m, Atb_m, btb_m = moment.local_normal_equation_terms(
                         self.id_to_index,
                         rim_weight=rim_weight,
-                        p=p,
+                        decay_power=decay_power,
                         eps=eps,
                     )
                     # Insert the small moment-level system into the global season system. 
@@ -218,7 +218,7 @@ class Season:
 
         AtA, Atb, btb, player_list = self.normal_equation_terms(
             rim_weight=config.rim_weight,
-            p=config.decay_power,
+            decay_power=config.decay_power,
             eps=config.eps,
         )
 

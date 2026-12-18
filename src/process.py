@@ -75,7 +75,7 @@ class ProcessedMoment:
         """Return the observed defender locations for this tracking moment."""
         return self.def_loc
 
-    def predicted_locations(self, gravity, rim_weight=0.2, p=2, eps=DEFAULT_EPS):
+    def predicted_locations(self, gravity, rim_weight=0.2, decay_power=2, eps=DEFAULT_EPS):
         """Predict defender locations from baseline plus gravity effects."""
         predicted = {}
         baselines = self.baseline_locations(rim_weight)
@@ -89,29 +89,29 @@ class ProcessedMoment:
             predicted_xy = baselines[defender_id].copy()
 
             for attractor_id, attractor_xy in self.off_loc.items():
-                coefficient = gravity_coefficients(attractor_xy, baselines[defender_id], p, eps)
+                coefficient = gravity_coefficients(attractor_xy, baselines[defender_id], decay_power, eps)
                 predicted_xy += gravity[attractor_id] * coefficient
 
             predicted[defender_id] = predicted_xy
 
         return predicted
 
-    def resid(self, gravity, rim_weight=0.2, p=2, eps=DEFAULT_EPS):
+    def resid(self, gravity, rim_weight=0.2, decay_power=2, eps=DEFAULT_EPS):
         """Return actual minus predicted defender locations."""
         actual = self.actual_locations()
-        predicted = self.predicted_locations(gravity, rim_weight, p, eps)
+        predicted = self.predicted_locations(gravity, rim_weight, decay_power, eps)
 
         return {
             defender_id: actual[defender_id] - predicted[defender_id]
             for defender_id in actual
         }
 
-    def loss(self, gravity, rim_weight=0.2, p=2, eps=DEFAULT_EPS):
+    def loss(self, gravity, rim_weight=0.2, decay_power=2, eps=DEFAULT_EPS):
         """Sum squared prediction error for this moment."""
         baseline_xy = (1 - rim_weight) * self.matchup_xy + rim_weight * self.rim
         displacement = self.attractor_xy[None, :, :] - baseline_xy[:, None, :]
         distance = np.linalg.norm(displacement, axis=2)
-        coefficients = displacement / np.power(distance[..., None] + eps, p)
+        coefficients = displacement / np.power(distance[..., None] + eps, decay_power)
 
         # Sum the six attractors' pulls for each defender, without building
         # normal-equation matrices when gravity is already known.
@@ -120,7 +120,7 @@ class ProcessedMoment:
         residuals = self.defender_xy - baseline_xy - predicted_pull
         return float(np.sum(residuals**2))
 
-    def matrix(self, rim_weight=0.2, p=2, eps=DEFAULT_EPS):
+    def matrix(self, rim_weight=0.2, decay_power=2, eps=DEFAULT_EPS):
         """Build the readable, unstacked linear-system rows for this moment."""
         actual = self.actual_locations()
         baselines = self.baseline_locations(rim_weight)
@@ -134,12 +134,12 @@ class ProcessedMoment:
 
             row = {}
             for attractor_id, attractor_xy in self.off_loc.items():
-                row[attractor_id] = gravity_coefficients(attractor_xy, baseline_xy, p, eps)
+                row[attractor_id] = gravity_coefficients(attractor_xy, baseline_xy, decay_power, eps)
             rows.append(row)
 
         return rows, targets, set(self.off_loc.keys())
 
-    def local_normal_equation_terms(self, id_to_index, rim_weight=0.2, p=2, eps=DEFAULT_EPS):
+    def local_normal_equation_terms(self, id_to_index, rim_weight=0.2, decay_power=2, eps=DEFAULT_EPS):
         """Return this moment's small contribution to the global fit.
 
         Each moment only involves six fitted attractors: five offensive
@@ -155,7 +155,7 @@ class ProcessedMoment:
         # Shape: defenders x attractors x xy. 
         displacement = self.attractor_xy[None, :, :] - baseline_xy[:, None, :]
         distance = np.linalg.norm(displacement, axis=2)
-        coefficients = displacement / np.power(distance[..., None] + eps, p)
+        coefficients = displacement / np.power(distance[..., None] + eps, decay_power)
 
         Ax = coefficients[:, :, 0]
         Ay = coefficients[:, :, 1]

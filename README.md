@@ -146,13 +146,13 @@ gravity = dict(zip(player_ids, gravity_values))
 The returned loss is per-coordinate mean squared error plus the ridge penalty, `alpha * sum(gravity_values**2)`. The error is averaged across all modeled defender x/y coordinates, so alpha does not automatically become weaker as more moments are added. To report prediction RMSE without the penalty, calculate unpenalized MSE separately:
 
 ```python
+from dataclasses import asdict
+
 import numpy as np
 
 mse = season.loss(
     gravity,
-    rim_weight=config.rim_weight,
-    p=config.decay_power,
-    eps=config.eps,
+    **asdict(config),
     with_alpha=False,
 )
 rmse = np.sqrt(mse)

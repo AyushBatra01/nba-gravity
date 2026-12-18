@@ -10,6 +10,7 @@ If `games/0021500438.json` does not exist yet, extract the sample data first:
 """
 
 import json
+from dataclasses import asdict
 from collections import Counter
 from pathlib import Path
 import numpy as np
@@ -143,16 +144,12 @@ def main():
     zero_gravity = dict.fromkeys(season.player_list, 0.0)
     zero_gravity_mse = season.loss(
         zero_gravity,
-        rim_weight=config.rim_weight,
-        p=config.decay_power,
-        eps=config.eps,
+        **asdict(config),
         with_alpha=False,
     )
     mse = season.loss(
         dict(zip(fixed_ids, fixed_values)),
-        rim_weight=config.rim_weight,
-        p=config.decay_power,
-        eps=config.eps,
+        **asdict(config),
         with_alpha=False,
     )
     print_gravity_table(
@@ -178,16 +175,12 @@ def main():
     )
     zero_gravity_mse = season.loss(
         zero_gravity,
-        rim_weight=alt_config.rim_weight,
-        p=alt_config.decay_power,
-        eps=alt_config.eps,
+        **asdict(alt_config),
         with_alpha=False,
     )
     mse = season.loss(
         dict(zip(alt_ids, alt_values)),
-        rim_weight=alt_config.rim_weight,
-        p=alt_config.decay_power,
-        eps=alt_config.eps,
+        **asdict(alt_config),
         with_alpha=False,
     )
     print()

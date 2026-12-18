@@ -47,7 +47,7 @@ class Solver:
             return self.season.loss(
                 gravity,
                 rim_weight=rim_weight,
-                p=decay_power,
+                decay_power=decay_power,
                 eps=current_config.eps,
                 alpha=current_config.alpha,
             )

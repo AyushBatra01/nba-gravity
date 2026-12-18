@@ -2,6 +2,7 @@
 """
 
 import json
+from dataclasses import asdict
 import sys
 from pathlib import Path
 
@@ -205,9 +206,7 @@ def main():
     values1, ids1, loss1 = solver.solve_gravity(config1)
     mse1 = season.loss(
         dict(zip(ids1, values1)),
-        rim_weight=config1.rim_weight,
-        p=config1.decay_power,
-        eps=config1.eps,
+        **asdict(config1),
         with_alpha=False,
     )
     print_gravity_table(
@@ -227,9 +226,7 @@ def main():
     values2, ids2, loss2 = solver.solve_gravity(config2)
     mse2 = season.loss(
         dict(zip(ids2, values2)),
-        rim_weight=config2.rim_weight,
-        p=config2.decay_power,
-        eps=config2.eps,
+        **asdict(config2),
         with_alpha=False,
     )
     print_gravity_table(

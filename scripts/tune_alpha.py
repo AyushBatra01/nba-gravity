@@ -1,13 +1,3 @@
-"""Draft fixed-geometry alpha experiment. Run: python scripts/tune_alpha.py.
-
-PAUSED WORK — December 18, 2026: This script is intentionally unfinished and
-was left uncommitted as a work-in-progress draft. Review it before committing.
-To resume: review game selection, splits, the alpha grid, and the two-sample
-stability diagnostic. Keep final test evaluation off until settings are settled.
-
-Choose settings below before comparing validation results. Enable the final test
-only after settling on the alpha grid and model assumptions.
-"""
 
 import csv
 import json

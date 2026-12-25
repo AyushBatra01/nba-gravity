@@ -32,13 +32,15 @@ Ridge regression can be interpreted as zero-centered partial pooling: player gra
 
 The training objective now uses per-coordinate mean squared error plus `alpha * sum(gravity_values**2)`, so regularization does not automatically weaken as more training moments are added. Choose alpha using validation prediction error and inspect player-estimate stability to assess whether this adequately controls low-sample noise. Player-specific penalties remain a future option if the shared ridge approach proves insufficient.
 
-### Train/Validation/Test Evaluation and Alpha Tuning — Fixed-Geometry Experiment Implemented
+### Train/Validation/Test Evaluation and Alpha Tuning — Add more games
 
 `scripts/tune_alpha.py` uses an explicit game list and a reproducible 70/20/10 split by whole games. It fits gravity across a logarithmic alpha grid with fixed geometry, reuses normal-equation terms, and selects alpha using unpenalized validation RMSE. Evaluation focuses on core-team offense, includes a zero-gravity baseline, and reports unseen-player coverage with a zero-gravity fallback.
 
-Optional stability analysis compares core-player estimates from two fixed game-bootstrap samples across alphas. Results are saved to CSV. Optional final evaluation refits on training plus validation games before scoring the test set; keep test results separate from ongoing model choices.
+Optional stability analysis compares core-player estimates from two fixed game-bootstrap samples across alphas. Optional final evaluation refits on training plus validation games before scoring the test set. 
 
-The experiment is implemented; generalization and low-sample noise still need to be assessed from the results. Further work could add a shared-gravity baseline, cross-validation by game, and alpha tuning alongside learned geometry. Stability alone should not select alpha, since strong shrinkage can make all estimates consistently close to zero.
+Further work could add a shared-gravity baseline, cross-validation by game, and alpha tuning alongside learned geometry. Stability alone should not select alpha, since strong shrinkage can make all estimates consistently close to zero.
+
+It could be worthwhile to run the alpha tuning on a larger set of games to get more concrete results. 
 
 ### Advanced Visualizations
 

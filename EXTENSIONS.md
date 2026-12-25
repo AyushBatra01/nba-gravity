@@ -24,29 +24,21 @@ Further optimizations are lower priority and should be guided by benchmarks. Cac
 - Cache each moment's season-level player indices and matrix insertion indices, which are reused across full-data gravity fits.
 - Score geometry moments in batches with NumPy to reduce Python calls per evaluation. This would require additional array handling and is worth considering if geometry scoring remains a bottleneck.
 
-### Sample-Size-Aware Gravity
+### Sample-Size-Aware Gravity — Complete
 
-Shrink low-sample players more aggressively toward zero.
+For now, the existing shared ridge penalty to control noisy player estimates will be retained before introducing more complex regularization.
 
-One way to do this is to make the ridge penalty depend on playing time, possessions, or number of modeled moments. Players with fewer observations would get a larger penalty, while high-minute players would be estimated more freely.
+Ridge regression can be interpreted as zero-centered partial pooling: player gravities share a common prior distribution centered at zero. Even with one shared penalty, players with less information in the design matrix are naturally shrunk more toward zero, while strongly supported estimates are influenced more by the data. This keeps the linear solve simple and gives the regularization a clear mathematical interpretation.
 
-Ordinary ridge regression can also be viewed as zero-centered partial pooling: all player gravities are assumed to come from a shared distribution centered at zero. Even with one shared penalty, players with less information in the design matrix are naturally pulled closer to zero, while strongly supported estimates are influenced more by the data. This suggests keeping the current linear solve intact and instead increasing the regularization penalty. 
+The training objective now uses per-coordinate mean squared error plus `alpha * sum(gravity_values**2)`, so regularization does not automatically weaken as more training moments are added. Choose alpha using validation prediction error and inspect player-estimate stability to assess whether this adequately controls low-sample noise. Player-specific penalties remain a future option if the shared ridge approach proves insufficient.
 
-This is the most pressing next extension since it will address noisy one game estimates. 
+### Train/Validation/Test Evaluation and Alpha Tuning — Fixed-Geometry Experiment Implemented
 
-### Train/Validation/Test Evaluation and Alpha Tuning
+`scripts/tune_alpha.py` uses an explicit game list and a reproducible 70/20/10 split by whole games. It fits gravity across a logarithmic alpha grid with fixed geometry, reuses normal-equation terms, and selects alpha using unpenalized validation RMSE. Evaluation focuses on core-team offense, includes a zero-gravity baseline, and reports unseen-player coverage with a zero-gravity fallback.
 
-Split the data by whole games into training, validation, and test sets. Adjacent tracking frames are highly correlated, so randomly splitting moments would leak nearly identical situations across sets. Remove duplicate games before splitting; a chronological split is useful if the goal is predicting future games.
+Optional stability analysis compares core-player estimates from two fixed game-bootstrap samples across alphas. Results are saved to CSV. Optional final evaluation refits on training plus validation games before scoring the test set; keep test results separate from ongoing model choices.
 
-Fit player gravity values and any learned geometry parameters on the training set. Try a logarithmic grid of `alpha` values, such as 0.1, 1, 10, and 100, and choose the value with the lowest validation prediction error. Larger `alpha` means stronger ridge shrinkage toward zero. The current alternating fit holds `alpha` fixed and only tunes `rim_weight` and `decay_power`; alpha selection would wrap around that fitting procedure. With few games, use cross-validation by game within the development data while keeping a separate test set untouched.
-
-When comparing alpha values with the same training data and fixed geometry, build the normal-equation terms (`AtA`, `Atb`, and `btb`) once and reuse them. Only the regularization added before solving changes with alpha, so this avoids repeated passes over the training moments. Rebuild the terms when the training split or geometry changes; separate alternating fits may choose different geometry and cannot generally share one set of terms throughout tuning.
-
-After selecting alpha and the model assumptions, refit on training plus validation games and evaluate once on the test games without refitting on them. Use unpenalized per-coordinate RMSE, excluding the ridge penalty; the current solver returns a penalized objective, so its reported loss is not directly suitable for this comparison. The training objective now uses per-coordinate mean squared error plus the ridge penalty, providing a consistent normalization when comparing folds and refitting on more games.
-
-Compare held-out error against a baseline with no gravity effects and a model with one shared player-gravity coefficient rather than individual values. Fit each baseline's parameters using training data only. Report results for players seen in training, especially the core teams, and define a fallback such as zero gravity for unseen players, reporting that coverage separately.
-
-Lower test error would support learning patterns that generalize across games. It would not by itself prove that individual coefficients measure causal basketball gravity, so also check player-estimate stability across game splits and compare representative possessions with the eye test. Use validation results for ongoing model choices; repeated changes based on test results would turn the test set into another validation set.
+The experiment is implemented; generalization and low-sample noise still need to be assessed from the results. Further work could add a shared-gravity baseline, cross-validation by game, and alpha tuning alongside learned geometry. Stability alone should not select alpha, since strong shrinkage can make all estimates consistently close to zero.
 
 ### Advanced Visualizations
 

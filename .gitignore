@@ -10,6 +10,8 @@ __pycache__/
 
 games/
 
+results/tune_alpha/
+
 run_enhanced_gravity.ipynb
 
 *.icloud
